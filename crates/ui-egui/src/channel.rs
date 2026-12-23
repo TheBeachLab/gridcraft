@@ -21,7 +21,7 @@ pub const NIGHTLY_PACKAGE_ID: &str = "ai.storyteller.gridcraft.nightly";
 /// The version of this build, which is not an official release: it comes from the fork at
 /// github.com/TheBeachLab/gridcraft, on top of the release the crate version names. It has no
 /// updater, because the update feed offers the official release, which would replace it.
-pub const FORK_VERSION: &str = concat!(env!("CARGO_PKG_VERSION"), "+beachlab.1");
+pub const FORK_VERSION: &str = concat!(env!("CARGO_PKG_VERSION"), "+beachlab.2");
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Channel {
