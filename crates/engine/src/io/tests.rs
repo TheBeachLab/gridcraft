@@ -1298,7 +1298,15 @@ fn refresh_on_open_stops_after_the_cap() {
     for r in &reports {
         sh.take_cells(*r);
     }
-    let warnings = refresh_pivots_on_load(&mut wb);
+    // Three of them take 6 steps each: a budget for two stops the third.
+    let mut few = wb.clone();
+    few.sheet_mut(0).unwrap().pivots.truncate(3);
+    let warnings = refresh_pivots_on_load(&mut few, 17);
+    let sh = few.sheet(0).unwrap();
+    assert_eq!(reports.iter().filter(|r| sh.cells.iter_range(**r).next().is_some()).count(), 2);
+    assert!(warnings.len() == 1 && warnings[0].starts_with("1 more PivotTables"), "{warnings:?}");
+
+    let warnings = refresh_pivots_on_load(&mut wb, MAX_PIVOT_WORK_ON_OPEN);
     let sh = wb.sheet(0).unwrap();
     let rebuilt = reports.iter().filter(|r| sh.cells.iter_range(**r).next().is_some()).count();
     assert_eq!(rebuilt, MAX_PIVOT_REFRESHES_ON_OPEN);

@@ -149,7 +149,7 @@ fn open_plain(name: &str, bytes: &[u8], csv_as_text: bool) -> Result<(Workbook, 
     warnings.extend(adopt_python(&mut wb));
     warnings.extend(enforce_python_limits(&mut wb));
     crate::cmd::data::migrate_loaded_autofilters(&mut wb);
-    warnings.extend(refresh_pivots_on_load(&mut wb));
+    warnings.extend(refresh_pivots_on_load(&mut wb, MAX_PIVOT_WORK_ON_OPEN));
     Ok((wb, warnings))
 }
 
@@ -157,21 +157,46 @@ fn open_plain(name: &str, bytes: &[u8], csv_as_text: bool) -> Result<(Workbook, 
 /// file with thousands of them would stall the open. The rest keep their stored cells.
 pub const MAX_PIVOT_REFRESHES_ON_OPEN: usize = 256;
 
+/// The most work ([`pivot_refresh_work`]) over all the PivotTables rebuilt when a file opens: a
+/// small file can point many reports at the same huge list. Ten reports over 100,000 rows of 60
+/// columns take 60 million.
+const MAX_PIVOT_WORK_ON_OPEN: u64 = 400_000_000;
+
+/// About how many steps rebuilding a PivotTable takes: for each source row, reading its cells, or
+/// adding its values to every subtotal level if those are more. A source that can't be resolved
+/// takes none, since its refresh fails at once.
+fn pivot_refresh_work(wb: &Workbook, pt: &gridcraft_model::PivotTable, sheet: usize) -> u64 {
+    let Ok((_, r)) = crate::pivot::resolve_source(wb, &pt.source, sheet) else { return 0 };
+    let levels = |fields: usize| fields as u64 + 1;
+    let totals = levels(pt.rows.len()).saturating_mul(levels(pt.columns.len())).saturating_mul((pt.values.len() as u64).max(1));
+    let (rows, cols) = (u64::from(r.end.row - r.start.row) + 1, u64::from(r.end.col - r.start.col) + 1);
+    rows.saturating_mul(cols.max(totals))
+}
+
 /// PivotTables whose file asks for a refresh on open (`refreshOnLoad`) are rebuilt from their
 /// source, as Excel does: a file saved without its report cells (`saveData="0"`) otherwise opens
 /// with an empty report. One that can't be rebuilt keeps the cells the file stored, with a warning;
-/// past [`MAX_PIVOT_REFRESHES_ON_OPEN`] they all do, with one warning.
-fn refresh_pivots_on_load(wb: &mut Workbook) -> Vec<String> {
+/// past [`MAX_PIVOT_REFRESHES_ON_OPEN`] reports or `work` steps they all do, with one
+/// warning.
+fn refresh_pivots_on_load(wb: &mut Workbook, mut work: u64) -> Vec<String> {
     let mut warnings = Vec::new();
     let (mut refreshed, mut left) = (0usize, 0usize);
     for si in 0..wb.sheets.len() {
         let count = wb.sheets.get(si).map_or(0, |sh| sh.pivots.len());
         for idx in 0..count {
             let Some(pt) = wb.sheets.get(si).and_then(|sh| sh.pivots.get(idx)).filter(|pt| pt.refresh_on_load) else { continue };
-            if refreshed == MAX_PIVOT_REFRESHES_ON_OPEN {
+            if refreshed == MAX_PIVOT_REFRESHES_ON_OPEN || work == 0 {
                 left += 1;
                 continue;
             }
+            let cost = pivot_refresh_work(wb, pt, si);
+            if cost > work {
+                // The rest aren't even measured.
+                work = 0;
+                left += 1;
+                continue;
+            }
+            work -= cost;
             refreshed += 1;
             let name = pt.name.clone();
             // The saved range spans the report's width on its filter rows too, though only the
@@ -208,7 +233,7 @@ fn refresh_pivots_on_load(wb: &mut Workbook) -> Vec<String> {
     }
     if left > 0 {
         warnings.push(format!(
-            "{left} more PivotTables ask for a refresh on open; the first {MAX_PIVOT_REFRESHES_ON_OPEN} were refreshed and these show the values saved in the file (Data › Refresh All updates them)."
+            "{left} more PivotTables ask for a refresh on open; the first {refreshed} were refreshed and these show the values saved in the file (Data › Refresh All updates them)."
         ));
     }
     warnings
