@@ -434,7 +434,7 @@ fn main() -> eframe::Result<()> {
     let nightly = gridcraft_ui_egui::channel::current() == gridcraft_ui_egui::channel::Channel::NightlyV1;
     // The restart helper a self-update spawns: it finishes the swap and relaunches, then exits.
     // A nightly has no updater, so it never runs this and never inherits a stable swap.
-    if !nightly
+    if gridcraft_ui_egui::channel::stable_services_allowed()
         && let Some(done) = craft_update::self_update::finish(&gridcraft_ui_egui::UPDATE_APP, &std::env::args_os().skip(1).collect::<Vec<_>>())
     {
         if let Err(e) = done {

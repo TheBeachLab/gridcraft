@@ -9,6 +9,7 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Cancel" => "Cancelar",
         "Search" => "Buscar",
         "(All)" => "(Todas)",
+        "This is an unofficial build of GridCraft. It doesn't update itself." => "Esta es una versión no oficial de GridCraft. No se actualiza sola.",
         "(Multiple Items)" => "(Varios elementos)",
         "(blank)" => "(en blanco)",
         "(All Search Results)" => "(Todos los resultados)",

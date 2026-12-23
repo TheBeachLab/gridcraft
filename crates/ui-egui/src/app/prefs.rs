@@ -42,7 +42,11 @@ impl SheetApp {
         // Never from the nightly channel: a check would download into, and record in, the stable
         // app's folders, and an install would replace a Launcher-managed copy.
         if !crate::channel::stable_services_allowed() {
-            self.message = Some((crate::channel::name().into(), "GridCraft Nightly is updated by ArtCraft Launcher.".into()));
+            let text = match crate::channel::current() {
+                crate::channel::Channel::NightlyV1 => "GridCraft Nightly is updated by ArtCraft Launcher.",
+                crate::channel::Channel::Stable => "This is an unofficial build of GridCraft. It doesn't update itself.",
+            };
+            self.message = Some((crate::channel::name().into(), self.ui.language.tr(text).into()));
             return;
         }
         #[cfg(not(target_arch = "wasm32"))]

@@ -18,6 +18,11 @@ pub const NIGHTLY_APP_ID: &str = "ai.storyteller.gridcraft.nightly-v1";
 /// window after the package id, which is what its `.desktop` file and portal entry carry.
 pub const NIGHTLY_PACKAGE_ID: &str = "ai.storyteller.gridcraft.nightly";
 
+/// The version of this build, which is not an official release: it comes from the fork at
+/// github.com/TheBeachLab/gridcraft, on top of the release the crate version names. It has no
+/// updater, because the update feed offers the official release, which would replace it.
+pub const FORK_VERSION: &str = concat!(env!("CARGO_PKG_VERSION"), "+beachlab.1");
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Channel {
     Stable,
@@ -74,8 +79,9 @@ pub const fn stable_services_for(channel: Channel) -> bool {
     matches!(channel, Channel::Stable)
 }
 
+/// Never in a fork build ([`FORK_VERSION`]): the only such service left is the updater.
 pub fn stable_services_allowed() -> bool {
-    stable_services_for(current())
+    stable_services_for(current()) && FORK_VERSION == env!("CARGO_PKG_VERSION")
 }
 
 /// The version to show: the selected build's own identity, else the crate version (a web build,
@@ -83,7 +89,8 @@ pub fn stable_services_allowed() -> bool {
 pub fn version_for(channel: Channel, configured: Option<&'static str>) -> &'static str {
     match (channel, configured) {
         (Channel::NightlyV1, Some(version)) => version,
-        _ => env!("CARGO_PKG_VERSION"),
+        (Channel::NightlyV1, None) => env!("CARGO_PKG_VERSION"),
+        (Channel::Stable, _) => FORK_VERSION,
     }
 }
 
@@ -139,12 +146,18 @@ mod tests {
     }
 
     #[test]
-    fn stable_titles_and_version_are_unchanged() {
+    fn stable_titles_are_unchanged_and_the_version_names_the_fork() {
         for base in ["Book1", "Book1 — Edited", "", "sales.xlsx"] {
             assert_eq!(window_title_for(Channel::Stable, base), base);
         }
-        assert_eq!(version_for(Channel::Stable, Some("0.19.1-nightly.20261124.7.1.gabcdef012345")), env!("CARGO_PKG_VERSION"));
-        assert_eq!(version_for(Channel::Stable, None), env!("CARGO_PKG_VERSION"));
+        assert_eq!(version_for(Channel::Stable, Some("0.19.1-nightly.20261124.7.1.gabcdef012345")), FORK_VERSION);
+        assert_eq!(version_for(Channel::Stable, None), FORK_VERSION);
+    }
+
+    #[test]
+    fn a_fork_build_never_runs_the_official_updater() {
+        assert_ne!(FORK_VERSION, env!("CARGO_PKG_VERSION"));
+        assert!(!stable_services_allowed());
     }
 
     #[test]
