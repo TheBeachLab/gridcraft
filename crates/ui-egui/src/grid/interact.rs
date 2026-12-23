@@ -5,7 +5,7 @@ use super::geo::Geo;
 use super::keyboard::keyboard;
 use super::menus::set_fill_tag;
 use super::selection::{add_mode_base, select_ranges};
-use super::tables::{is_filter_button, table_headings};
+use super::tables::{filter_button_rect, is_filter_button, table_headings};
 use super::{
     CellRef, Color32, CursorIcon, Drag, EditState, MAX_COLS, MAX_ROWS, Painter, Pos2, RangeRef, Rect, SelectionMode, Sheet, SheetApp, Stroke, Tokens,
     Workbook, json, pos2, vec2,
@@ -470,6 +470,10 @@ fn handle_press(app: &mut SheetApp, input: &InteractionInput<'_>) {
     // Filter dropdown buttons.
     if is_filter_button(sh, geo, p) {
         app.grid.filter_menu = Some((c.col, c.row, geo.mirror_pos(p)));
+        return;
+    }
+    if let Some(button) = sh.pivot_button(c).filter(|_| filter_button_rect(geo, sh, c).contains(p)) {
+        crate::pivot_filter::open(app, button, geo.mirror_pos(p));
         return;
     }
     // A dialog's formula box in point mode (New Formatting Rule) takes the reference; the
