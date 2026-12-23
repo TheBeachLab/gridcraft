@@ -60,6 +60,9 @@ pub struct Ctx<'a> {
     pub chart_parts: Vec<(u32, String)>,
     /// Cell elements read so far, across every sheet (capped by `sheet_read::MAX_CELLS`).
     pub cells: u64,
+    /// How many warnings were issued, repeats included (the report keeps each message once): a
+    /// reader compares it before and after a part to tell whether that part was read in full.
+    pub warned: u64,
 }
 
 /// The most worksheets read from one workbook (as the XLS reader allows).
@@ -113,6 +116,7 @@ impl SheetNames {
 
 impl Ctx<'_> {
     pub fn warn(&mut self, m: impl Into<String>) {
+        self.warned = self.warned.saturating_add(1);
         self.report.warn(m);
     }
     /// Stores the phonetic data read from `xl/sharedStrings.xml`.
@@ -349,6 +353,7 @@ pub fn read_xlsx<'a>(bytes: &'a [u8], opts: crate::ReadOptions<'a>) -> Result<(W
         python: Default::default(),
         chart_parts: vec![],
         cells: 0,
+        warned: 0,
     };
     let root_rels = cx.pkg.rels("")?;
     let wb_part = find_rel(&root_rels, "officeDocument").map(|r| r.target.clone()).unwrap_or_else(|| "xl/workbook.xml".into());

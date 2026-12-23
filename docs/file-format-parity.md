@@ -162,6 +162,7 @@ refresh. Counted under features (Get & Transform, ~10% ready), not here.
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-12-23 | minor | XLSX PivotTables whose cache asks for it (`refreshOnLoad`) are rebuilt from their source when the file opens, up to 256 in a workbook; one that can't be rebuilt keeps its stored cells, with a warning (from #3222) |
 | 2026-11-23 | minor | Clarify that imported XLSX paper id 34 changes printed output from the old Letter fallback to ISO B5 (176×250 mm); add import-to-preview/PDF regression coverage |
 | 2026-11-14 | trivial | The workbook model holds the document's default language, script, country and BCP 47 language tag of Western, Asian and complex text, and the default Asian and complex fonts (`Workbook::text_defaults`), which an OpenDocument file states on its default cell style. GridCraft JSON keeps them and leaves the field out when nothing is stated, so other workbooks' JSON is unchanged; XLSX has no equivalent and ignores them. The ODS reader and writer that fill and write them come separately |
 | 2026-11-14 | minor | A sheet or workbook protection password set in GridCraft is kept both as Excel's salted SHA-512 hash and as a SHA-256 digest (the form OpenDocument stores); XLSX writes the SHA-512 form, and a digest-only password keeps its protection without the password; one shared base64 implementation. GridCraft JSON (`.json`) workbooks keep such a password in the shape earlier GridCraft versions read (the SHA-512 hash, with the digest in an extra `odf` field they ignore), so they still open there |

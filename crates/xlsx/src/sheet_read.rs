@@ -1122,6 +1122,7 @@ mod tests {
             python: Default::default(),
             chart_parts: vec![],
             cells: 0,
+            warned: 0,
             shared_formula_bytes: 0,
             legacy_formulas: vec![],
             pivot_charts: vec![],
