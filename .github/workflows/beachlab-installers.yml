@@ -51,6 +51,31 @@ jobs:
           CRAFT_FONTS_DIR: ${{ github.workspace }}/craft-fonts
           CRAFT_FONTS_REQUIRED: "1"
         run: ./packaging/windows/package.ps1 -Arch x64
+      # What happens on a PC that already has the official release: ours must replace it, not sit beside it.
+      - name: Install over the official release, then remove
+        continue-on-error: true
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $out = Join-Path $PWD 'install-test'
+          New-Item -ItemType Directory -Force $out | Out-Null
+          $log = Join-Path $out 'over-official.txt'
+          gh release download v0.20.0 -R storytold/gridcraft -p 'gridcraft-0.20.0-windows-x64.msi' -D official
+          $official = (Get-ChildItem official/*.msi)[0].FullName
+          $ours = (Get-ChildItem dist/release/*.msi)[0].FullName
+          $exe = Join-Path $env:LOCALAPPDATA 'Programs\ArtCraft\GridCraft\gridcraft.exe'
+          function State([string] $when) {
+            $v = if (Test-Path $exe) { (Get-Item $exe).VersionInfo.ProductVersion } else { 'no program' }
+            $n = @(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like 'GridCraft*' })
+            "$when - program: $v; entries in the list of programs: $($n.Count) $(($n | ForEach-Object { $_.Publisher }) -join ' | ')" | Tee-Object $log -Append
+          }
+          foreach ($step in @(@('official installed', '/i', $official), @('ours installed over it', '/i', $ours), @('ours removed', '/x', $ours))) {
+            $p = Start-Process msiexec -ArgumentList $step[1], "`"$($step[2])`"", '/qn', '/norestart' -Wait -PassThru
+            "$($step[0]): msiexec exit code $($p.ExitCode)" | Tee-Object $log -Append
+            State $step[0]
+          }
       - name: Install, start and remove on the runner
         continue-on-error: true
         shell: pwsh
