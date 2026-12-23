@@ -910,6 +910,12 @@ pub fn number_stored_as_text(cell: &gridcraft_model::Cell) -> Option<f64> {
     }
 }
 
+/// Whether the background check flags `c`: a number stored as text, except in a PivotTable's report,
+/// whose item labels are text by design and come back with each refresh.
+pub fn flags_number_as_text(sheet: &gridcraft_model::Sheet, c: CellRef) -> bool {
+    sheet.cell(c).and_then(number_stored_as_text).is_some() && !sheet.pivots.iter().any(|p| p.last_range.is_some_and(|r| r.contains(c)))
+}
+
 /// Convert to Number: each number stored as text in the range becomes that number, keeping the
 /// cell's format.
 fn convert_to_number(s: &mut Session, p: &Json) -> Result<Json> {

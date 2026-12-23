@@ -38,6 +38,23 @@ fn the_warning_button_converts_a_number_stored_as_text() {
 }
 
 #[test]
+fn a_pivottable_report_gets_no_button_on_its_number_labels() {
+    for (cell, flagged) in [("H1", true), ("F1", false)] {
+        let mut s = Session::new();
+        s.new_workbook();
+        s.execute("range.setValues", json!({"range": "A1", "values": [["Month", "Sales"], [3, 10], [7, 20]]})).unwrap();
+        let p = json!({"source": "Sheet1!A1:B3", "destination": "Sheet1!E3", "values": ["Sales"], "filters": ["Month"]});
+        s.execute("insert.pivotTable", p).unwrap();
+        s.execute("pivot.filter", json!({"field": "Month", "selected": ["3"]})).unwrap();
+        s.execute("cell.set", json!({"cell": "H1", "input": "'3"})).unwrap();
+        s.execute("selection.set", json!({"cell": cell})).unwrap();
+        assert_eq!(s.execute("cell.get", json!({"cell": cell})).unwrap()["value"], json!("3"), "{cell} holds text");
+        let h = crate::support::harness(s, 4);
+        assert_eq!(h.query_by_label("Error checking options").is_some(), flagged, "{cell}");
+    }
+}
+
+#[test]
 fn text_that_is_not_a_number_gets_no_button() {
     let h = harness("B3");
     assert!(h.query_by_label("Error checking options").is_none());
