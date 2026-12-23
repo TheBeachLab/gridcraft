@@ -7,7 +7,7 @@
 //! closes without changes.
 
 use egui::{EventFilter, Id, Key, Modifiers, Pos2, Ui, vec2};
-use gridcraft_engine::model::PivotButton;
+use gridcraft_engine::model::{PivotButton, SheetViewMode};
 use serde_json::{Value as Json, json};
 
 use crate::SheetApp;
@@ -155,6 +155,30 @@ impl PivotFilterMenu {
             self.items.iter().zip(&choice).filter(|(_, on)| **on).map(|(i, _)| i.label.as_str()).collect()
         };
         app.run_or_alert("pivot.filter", json!({"pivot": self.button.pivot, "field": self.field, "selected": selected}));
+        self.reveal(app);
+    }
+
+    /// Scrolls back to the report when the filter left it shorter, with all of it above the rows in
+    /// view: the frozen rows would stay over empty ones.
+    fn reveal(&self, app: &mut SheetApp) {
+        let scroll = app.view().scroll;
+        let Some(sh) = app.session.active().and_then(|d| d.wb.active()) else { return };
+        let Some(report) = sh.pivots.iter().find(|p| p.id == self.button.pivot).and_then(|p| p.last_range) else { return };
+        // Page Layout view scrolls over pages, not rows.
+        if sh.view != SheetViewMode::Normal {
+            return;
+        }
+        let frozen = sh.freeze.map_or(0, |(rows, _)| rows);
+        let origin = sh.row_top(frozen);
+        // A hair past the edge so a row that starts exactly at the scroll offset is the one found.
+        let first = sh.row_at(origin + f64::from(scroll.y.max(0.0)) + 0.01);
+        if report.end.row < frozen || report.end.row >= first {
+            return;
+        }
+        let y = (sh.row_top(report.start.row.max(frozen)) - origin) as f32;
+        if let Some(view) = app.view_mut() {
+            view.scroll.y = y;
+        }
     }
 
     /// Takes the keys that walk the list while the search box or a list row has the focus.

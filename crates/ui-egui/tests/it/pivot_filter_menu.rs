@@ -165,6 +165,32 @@ fn the_far_end_of_a_list_of_thousands_is_reached() {
     assert_eq!(selected(&h, "Client").map(|v| v.len()), Some(4999));
 }
 
+/// The view follows a report that a filter leaves above the rows in view, and stays otherwise.
+#[test]
+fn the_view_follows_a_report_that_got_shorter() {
+    let mut s = Session::new();
+    s.new_workbook();
+    let rows: Vec<Json> = std::iter::once(json!(["Client", "Sales"])).chain((1..=400).map(|n| json!([format!("C{n:03}"), n]))).collect();
+    s.execute("range.setValues", json!({"range": "A1", "values": rows})).unwrap();
+    let p = json!({"source": "Sheet1!A1:B401", "destination": "Report!A1", "rows": ["Client"], "values": ["Sales"]});
+    s.execute("home.insertSheet", json!({"name": "Report"})).unwrap();
+    s.execute("insert.pivotTable", p).unwrap();
+    s.execute("view.freezePanes", json!({"cell": "A2"})).unwrap();
+    let mut h = harness(s);
+    let far = h.state().session.active().unwrap().wb.active().unwrap().row_top(50) as f32;
+    let filter = |h: &mut Harness, search: &str| {
+        h.state_mut().view_mut().unwrap().scroll.y = far;
+        h.run_steps(3);
+        click_button(h, "A1");
+        write(h, search);
+        key(h, Key::Enter, Modifiers::NONE);
+        h.state().view().scroll.y
+    };
+    assert_eq!(filter(&mut h, "9"), far, "76 rows are left, some of them in view");
+    assert_eq!(filter(&mut h, "C007"), 0.0, "the one row left is under the frozen ones");
+    assert_eq!(text(&h, "A2"), "C007");
+}
+
 #[test]
 fn a_row_header_filters_its_field() {
     let mut h = harness(report());
