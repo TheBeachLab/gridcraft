@@ -63,7 +63,7 @@ fn main() {
         res.set("ProductVersion", &built_version);
     } else {
         // `channel::FORK_VERSION`.
-        res.set("ProductVersion", &format!("{built_version}+beachlab.1"));
+        res.set("ProductVersion", &format!("{built_version}+beachlab.2"));
     }
     if let Err(e) = res.compile() {
         if std::env::var_os("GRIDCRAFT_REQUIRE_WINRES").is_some() {
